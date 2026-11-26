@@ -1,0 +1,18 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: jsf-pagina-expirada
+    # Usa a bridge padrão para evitar bind de DNS em rede customizada no Kiri sobre WSL 2
+    network_mode: bridge
+    # Bind explícito em IPv4 evita hang no proxy IPv6 [::1] do Kiri no Windows/WSL 2,
+    # fazendo http://localhost:8080/pagina-expirada/ responder imediatamente
+    ports:
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/pagina-expirada/index.jsf > /dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s

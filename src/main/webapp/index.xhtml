@@ -1,19 +1,124 @@
-<?xml version='1.0' encoding='UTF-8' ?>
-<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml"
-      xmlns:h="http://xmlns.jcp.org/jsf/html"
-      xmlns:f="http://xmlns.jcp.org/jsf/core">
+      xmlns:h="jakarta.faces.html"
+      xmlns:f="jakarta.faces.core">
     <h:head>
-        <title>Pagina</title>
+        <title>Página Expirada - Demo</title>
+        <style>
+            body {
+                font-family: system-ui, -apple-system, sans-serif;
+                margin: 2rem;
+                line-height: 1.5;
+            }
+            .timer-box {
+                margin: 1rem 0;
+                padding: 0.75rem 1rem;
+                border: 1px solid #d0d7de;
+                border-radius: 6px;
+                display: inline-block;
+                background: #f6f8fa;
+            }
+            .timer-value {
+                font-weight: 700;
+                font-variant-numeric: tabular-nums;
+            }
+            .timer-expired {
+                color: #cf222e;
+            }
+            input[type="submit"] {
+                padding: 0.45rem 1rem;
+                cursor: pointer;
+            }
+            input[type="submit"]:disabled {
+                opacity: 0.55;
+                cursor: not-allowed;
+            }
+        </style>
     </h:head>
     <h:body>
-        Apos 1min a pagina ira expirar,clique no botao para ver
-        
-        <h:form>
-            <h:commandButton value="ok" >
-                <f:ajax render="@form" execute="@form"/>
+        <p>Após 1 minuto a página irá expirar, clique no botão para testar:</p>
+
+        <div class="timer-box">
+            Tempo restante da sessão:
+            <span id="countdown" class="timer-value" data-timeout="#{session.maxInactiveInterval gt 0 ? session.maxInactiveInterval : 60}">01:00</span>
+            <span id="countdownStatus"></span>
+        </div>
+
+        <h:form id="demoForm">
+            <h:commandButton id="okButton" value="ok">
+                <f:ajax render="@form" execute="@form" onevent="handleAjaxEvent"/>
             </h:commandButton>
         </h:form>
+
+        <script type="text/javascript">
+            //<![CDATA[
+            (function () {
+                var countdownEl = document.getElementById('countdown');
+                var statusEl = document.getElementById('countdownStatus');
+                var initialSeconds = parseInt(countdownEl.getAttribute('data-timeout'), 10);
+                if (isNaN(initialSeconds) || initialSeconds <= 0) {
+                    initialSeconds = 60;
+                }
+
+                var remaining = initialSeconds;
+                var timerId = null;
+
+                function getOkButton() {
+                    return document.getElementById('demoForm:okButton');
+                }
+
+                function formatTime(totalSeconds) {
+                    var mins = Math.floor(totalSeconds / 60);
+                    var secs = totalSeconds % 60;
+                    return (mins < 10 ? '0' : '') + mins + ':' + (secs < 10 ? '0' : '') + secs;
+                }
+
+                function render() {
+                    var okButton = getOkButton();
+                    countdownEl.textContent = formatTime(remaining);
+                    if (remaining <= 0) {
+                        countdownEl.className = 'timer-value timer-expired';
+                        statusEl.textContent = ' (sessão expirada — botão "ok" habilitado para testar)';
+                        if (okButton) {
+                            okButton.disabled = false;
+                        }
+                        if (timerId !== null) {
+                            clearInterval(timerId);
+                            timerId = null;
+                        }
+                    } else {
+                        countdownEl.className = 'timer-value';
+                        statusEl.textContent = '';
+                        if (okButton) {
+                            okButton.disabled = true;
+                        }
+                    }
+                }
+
+                function startCountdown() {
+                    if (timerId !== null) {
+                        clearInterval(timerId);
+                    }
+                    remaining = initialSeconds;
+                    render();
+                    timerId = setInterval(function () {
+                        if (remaining > 0) {
+                            remaining -= 1;
+                            render();
+                        }
+                    }, 1000);
+                }
+
+                window.handleAjaxEvent = function (data) {
+                    if (data && data.status === 'success') {
+                        startCountdown();
+                    }
+                };
+
+                startCountdown();
+            })();
+            //]]>
+        </script>
     </h:body>
 </html>
-
