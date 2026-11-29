@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Instala e verifica JDK 25 e Kiri (https://runkiri.com/) no Linux (Debian/Ubuntu, Fedora/RHEL, openSUSE).
+# Instala e verifica JDK 25 e Kiri (https://runkiri.com/) no Linux (Debian/Ubuntu/Mint, Fedora/RHEL, openSUSE).
 #
 # Uso:
 #   chmod +x ./scripts/setup-env.sh
@@ -45,6 +45,15 @@ detect_arch() {
   esac
 }
 
+# Função detect_adoptium_arch: converte a arquitetura normalizada para o formato da API Adoptium (x64 ou aarch64)
+detect_adoptium_arch() {
+  case "$1" in
+    x86_64) echo "x64" ;;
+    arm64)  echo "aarch64" ;;
+    *)      echo "x64" ;;
+  esac
+}
+
 # Função detect_pkg_manager: identifica o gerenciador de pacotes disponível na distribuição Linux
 detect_pkg_manager() {
   if command -v apt-get >/dev/null 2>&1; then
@@ -60,14 +69,14 @@ detect_pkg_manager() {
   fi
 }
 
-# Função find_jdk25: verifica se o java ativo já é versão 25 ou procura em /usr/lib/jvm/*25*
+# Função find_jdk25: verifica se o java ativo já é versão 25 ou procura em /opt/temurin-25 e /usr/lib/jvm/*25*
 find_jdk25() {
   if command -v java >/dev/null 2>&1 && java -version 2>&1 | grep -qE 'version "25\.'; then
     dirname "$(dirname "$(readlink -f "$(command -v java)")")"
     return 0
   fi
 
-  for dir in /usr/lib/jvm/*25*; do
+  for dir in /opt/temurin-25 /opt/temurin-25* /usr/lib/jvm/*25* "$HOME/.local/jdk-25"*; do
     if [ -x "$dir/bin/javac" ]; then
       echo "$dir"
       return 0
@@ -75,6 +84,33 @@ find_jdk25() {
   done
 
   return 1
+}
+
+# Função install_temurin_25_tarball:
+# Fallback universal para qualquer distro Linux (ex.: Linux Mint 20.x, Ubuntu Focal/Jammy, Debian antigo)
+# que não possua o pacote openjdk-25-jdk nos repositórios nativos.
+# Baixa o binário oficial GA da API Eclipse Adoptium, extrai em /opt/temurin-25 e configura JAVA_HOME + /usr/local/bin.
+install_temurin_25_tarball() {
+  local adoptium_arch
+  adoptium_arch="$(detect_adoptium_arch "$ARCH")"
+  local api_url="https://api.adoptium.net/v3/binary/latest/25/ga/linux/${adoptium_arch}/jdk/hotspot/normal/eclipse"
+  local tmp_tar="/tmp/temurin-25-linux-${adoptium_arch}.tar.gz"
+  local install_dir="/opt/temurin-25"
+
+  echo "  Baixando Eclipse Temurin JDK 25 oficial (Adoptium API: $adoptium_arch)..."
+  curl -fsSL -o "$tmp_tar" "$api_url"
+
+  echo "  Extraindo JDK 25 em $install_dir ..."
+  sudo rm -rf "$install_dir"
+  sudo mkdir -p "$install_dir"
+  sudo tar -xzf "$tmp_tar" -C "$install_dir" --strip-components=1
+  rm -f "$tmp_tar"
+
+  # Cria links simbólicos em /usr/local/bin e registra JAVA_HOME globalmente em /etc/profile.d
+  sudo ln -sf "$install_dir/bin/java" /usr/local/bin/java
+  sudo ln -sf "$install_dir/bin/javac" /usr/local/bin/javac
+  printf 'export JAVA_HOME="%s"\nexport PATH="$JAVA_HOME/bin:$PATH"\n' "$install_dir" | sudo tee /etc/profile.d/temurin-25.sh >/dev/null
+  ok "Eclipse Temurin JDK 25 instalado em $install_dir."
 }
 
 # Variáveis globais de ambiente detectado e resultado final da verificação
@@ -88,28 +124,32 @@ ALL_OK=true
 step "Verificando JDK 25..."
 JDK25_HOME="$(find_jdk25 || true)"
 
-# Instala o OpenJDK 25 conforme o gerenciador de pacotes caso ainda não exista e --skip-install não esteja ativo
+# Tenta instalar pelo gerenciador nativo; se o repositório da distro não oferecer JDK 25, usa fallback Adoptium
 if [ -z "$JDK25_HOME" ] && [ "$SKIP_INSTALL" = false ]; then
-  echo "  Instalando OpenJDK 25 via gerenciador de pacotes ($PKG_MGR)..."
+  echo "  Tentando instalar OpenJDK 25 via gerenciador de pacotes ($PKG_MGR)..."
   case "$PKG_MGR" in
     deb)
-      sudo apt-get update -qq
-      sudo apt-get install -y openjdk-25-jdk
+      sudo apt-get update -qq || true
+      sudo apt-get install -y openjdk-25-jdk || true
       ;;
     dnf)
-      sudo dnf install -y java-25-openjdk-devel
+      sudo dnf install -y java-25-openjdk-devel || true
       ;;
     yum)
-      sudo yum install -y java-25-openjdk-devel
+      sudo yum install -y java-25-openjdk-devel || true
       ;;
     zypper)
-      sudo zypper --non-interactive install java-25-openjdk-devel
-      ;;
-    *)
-      fail "Gerenciador de pacotes não suportado. Instale o JDK 25 manualmente (https://adoptium.net/)."
+      sudo zypper --non-interactive install java-25-openjdk-devel || true
       ;;
   esac
+
   JDK25_HOME="$(find_jdk25 || true)"
+
+  if [ -z "$JDK25_HOME" ]; then
+    warn "Pacote openjdk-25 não disponível nos repositórios da distribuição. Usando Eclipse Temurin (Adoptium)..."
+    install_temurin_25_tarball
+    JDK25_HOME="$(find_jdk25 || true)"
+  fi
 fi
 
 # Exporta JAVA_HOME e PATH na sessão atual caso o JDK 25 tenha sido encontrado
