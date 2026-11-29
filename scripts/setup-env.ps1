@@ -1,13 +1,13 @@
-﻿<#
+<#
 .SYNOPSIS
-    Instala e verifica Eclipse Temurin JDK 21 e Kiri (https://runkiri.com/) no Windows.
+    Instala e verifica Eclipse Temurin JDK 25 e Kiri (https://runkiri.com/) no Windows.
 
 .DESCRIPTION
-    1. Verifica se o JDK 21 está instalado; caso contrário, instala via winget (EclipseAdoptium.Temurin.21.JDK)
+    1. Verifica se o JDK 25 está instalado; caso contrário, instala via winget (EclipseAdoptium.Temurin.25.JDK)
        e configura JAVA_HOME para o usuário.
     2. Verifica se o Kiri está instalado em %LOCALAPPDATA%\Kiri; caso contrário, busca e baixa o instalador .msi
        mais recente em https://runkiri.com/download/ compatível com a arquitetura (x86_64 ou arm64) e executa a instalação.
-    3. Executa uma verificação final de JDK 21, Maven, Kiri e contexto Docker 'kiri'.
+    3. Executa uma verificação final de JDK 25, Maven, Kiri e contexto Docker 'kiri'.
 
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File .\scripts\setup-env.ps1
@@ -47,12 +47,12 @@ function Invoke-NativeOutput([string]$FilePath, [string[]]$Arguments) {
     }
 }
 
-function Find-Jdk21Home {
+function Find-Jdk25Home {
     $candidates = @(
-        "C:\Program Files\Eclipse Adoptium\jdk-21*",
-        "C:\Program Files\Java\jdk-21*",
-        "C:\Program Files\Microsoft\jdk-21*",
-        "$env:USERPROFILE\.jdks\*21*"
+        "C:\Program Files\Eclipse Adoptium\jdk-25*",
+        "C:\Program Files\Java\jdk-25*",
+        "C:\Program Files\Microsoft\jdk-25*",
+        "$env:USERPROFILE\.jdks\*25*"
     )
 
     foreach ($pattern in $candidates) {
@@ -66,7 +66,7 @@ function Find-Jdk21Home {
 
     if ($env:JAVA_HOME -and (Test-Path (Join-Path $env:JAVA_HOME "bin\javac.exe"))) {
         $ver = Invoke-NativeOutput (Join-Path $env:JAVA_HOME "bin\java.exe") @("-version")
-        if ($ver -match 'version "21\.') {
+        if ($ver -match 'version "25\.') {
             return $env:JAVA_HOME
         }
     }
@@ -95,38 +95,38 @@ function Refresh-SessionPath {
 }
 
 # ---------------------------------------------------------------------------
-# 1. JDK 21 (Eclipse Temurin)
+# 1. JDK 25 (Eclipse Temurin)
 # ---------------------------------------------------------------------------
-Write-Step "Verificando Eclipse Temurin JDK 21..."
-$jdk21Home = Find-Jdk21Home
+Write-Step "Verificando Eclipse Temurin JDK 25..."
+$jdk25Home = Find-Jdk25Home
 
-if (-not $jdk21Home -and -not $SkipInstall) {
+if (-not $jdk25Home -and -not $SkipInstall) {
     if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
-        Write-Fail "winget não encontrado. Instale o Eclipse Temurin JDK 21 manualmente em https://adoptium.net/."
+        Write-Fail "winget não encontrado. Instale o Eclipse Temurin JDK 25 manualmente em https://adoptium.net/."
     } else {
-        Write-Host "  Instalando EclipseAdoptium.Temurin.21.JDK via winget..."
-        winget install --id EclipseAdoptium.Temurin.21.JDK --exact --silent --accept-source-agreements --accept-package-agreements
+        Write-Host "  Instalando EclipseAdoptium.Temurin.25.JDK via winget..."
+        winget install --id EclipseAdoptium.Temurin.25.JDK --exact --silent --accept-source-agreements --accept-package-agreements
         Refresh-SessionPath
-        $jdk21Home = Find-Jdk21Home
+        $jdk25Home = Find-Jdk25Home
     }
 }
 
-if ($jdk21Home) {
-    Write-Ok "JDK 21 encontrado em: $jdk21Home"
-    $env:JAVA_HOME = $jdk21Home
-    $jdkBin = Join-Path $jdk21Home "bin"
+if ($jdk25Home) {
+    Write-Ok "JDK 25 encontrado em: $jdk25Home"
+    $env:JAVA_HOME = $jdk25Home
+    $jdkBin = Join-Path $jdk25Home "bin"
     if ($env:Path -notlike "*$jdkBin*") {
         $env:Path = "$jdkBin;$env:Path"
     }
 
-    # Persiste JAVA_HOME no escopo do usuário se ainda não apontar para o JDK 21
+    # Persiste JAVA_HOME no escopo do usuário se ainda não apontar para o JDK 25
     $currentUserJavaHome = [Environment]::GetEnvironmentVariable("JAVA_HOME", "User")
-    if ($currentUserJavaHome -ne $jdk21Home) {
-        [Environment]::SetEnvironmentVariable("JAVA_HOME", $jdk21Home, "User")
-        Write-Ok "Variável de ambiente de usuário JAVA_HOME atualizada para: $jdk21Home"
+    if ($currentUserJavaHome -ne $jdk25Home) {
+        [Environment]::SetEnvironmentVariable("JAVA_HOME", $jdk25Home, "User")
+        Write-Ok "Variável de ambiente de usuário JAVA_HOME atualizada para: $jdk25Home"
     }
 } else {
-    Write-Fail "JDK 21 não encontrado."
+    Write-Fail "JDK 25 não encontrado."
 }
 
 # ---------------------------------------------------------------------------
@@ -191,14 +191,14 @@ Write-Step "Executando verificação final do ambiente..."
 
 $allOk = $true
 
-# Verifica Java 21
-if ($jdk21Home) {
-    $javaVer = ((Invoke-NativeOutput (Join-Path $jdk21Home "bin\java.exe") @("-version")) -split "`r?`n")[0]
-    $javacVer = ((Invoke-NativeOutput (Join-Path $jdk21Home "bin\javac.exe") @("-version")) -split "`r?`n")[0]
+# Verifica Java 25
+if ($jdk25Home) {
+    $javaVer = ((Invoke-NativeOutput (Join-Path $jdk25Home "bin\java.exe") @("-version")) -split "`r?`n")[0]
+    $javacVer = ((Invoke-NativeOutput (Join-Path $jdk25Home "bin\javac.exe") @("-version")) -split "`r?`n")[0]
     Write-Ok "Java:  $javaVer"
     Write-Ok "Javac: $javacVer"
 } else {
-    Write-Fail "Java 21 indisponível."
+    Write-Fail "Java 25 indisponível."
     $allOk = $false
 }
 

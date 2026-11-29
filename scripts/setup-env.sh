@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Instala e verifica JDK 21 e Kiri (https://runkiri.com/) no Linux (Debian/Ubuntu, Fedora/RHEL, openSUSE).
+# Instala e verifica JDK 25 e Kiri (https://runkiri.com/) no Linux (Debian/Ubuntu, Fedora/RHEL, openSUSE).
 #
 # Uso:
 #   chmod +x ./scripts/setup-env.sh
@@ -53,13 +53,13 @@ detect_pkg_manager() {
   fi
 }
 
-find_jdk21() {
-  if command -v java >/dev/null 2>&1 && java -version 2>&1 | grep -qE 'version "21\.'; then
+find_jdk25() {
+  if command -v java >/dev/null 2>&1 && java -version 2>&1 | grep -qE 'version "25\.'; then
     dirname "$(dirname "$(readlink -f "$(command -v java)")")"
     return 0
   fi
 
-  for dir in /usr/lib/jvm/*21*; do
+  for dir in /usr/lib/jvm/*25*; do
     if [ -x "$dir/bin/javac" ]; then
       echo "$dir"
       return 0
@@ -74,40 +74,40 @@ PKG_MGR="$(detect_pkg_manager)"
 ALL_OK=true
 
 # ---------------------------------------------------------------------------
-# 1. JDK 21
+# 1. JDK 25
 # ---------------------------------------------------------------------------
-step "Verificando JDK 21..."
-JDK21_HOME="$(find_jdk21 || true)"
+step "Verificando JDK 25..."
+JDK25_HOME="$(find_jdk25 || true)"
 
-if [ -z "$JDK21_HOME" ] && [ "$SKIP_INSTALL" = false ]; then
-  echo "  Instalando OpenJDK 21 via gerenciador de pacotes ($PKG_MGR)..."
+if [ -z "$JDK25_HOME" ] && [ "$SKIP_INSTALL" = false ]; then
+  echo "  Instalando OpenJDK 25 via gerenciador de pacotes ($PKG_MGR)..."
   case "$PKG_MGR" in
     deb)
       sudo apt-get update -qq
-      sudo apt-get install -y openjdk-21-jdk
+      sudo apt-get install -y openjdk-25-jdk
       ;;
     dnf)
-      sudo dnf install -y java-21-openjdk-devel
+      sudo dnf install -y java-25-openjdk-devel
       ;;
     yum)
-      sudo yum install -y java-21-openjdk-devel
+      sudo yum install -y java-25-openjdk-devel
       ;;
     zypper)
-      sudo zypper --non-interactive install java-21-openjdk-devel
+      sudo zypper --non-interactive install java-25-openjdk-devel
       ;;
     *)
-      fail "Gerenciador de pacotes não suportado. Instale o JDK 21 manualmente (https://adoptium.net/)."
+      fail "Gerenciador de pacotes não suportado. Instale o JDK 25 manualmente (https://adoptium.net/)."
       ;;
   esac
-  JDK21_HOME="$(find_jdk21 || true)"
+  JDK25_HOME="$(find_jdk25 || true)"
 fi
 
-if [ -n "$JDK21_HOME" ]; then
-  export JAVA_HOME="$JDK21_HOME"
+if [ -n "$JDK25_HOME" ]; then
+  export JAVA_HOME="$JDK25_HOME"
   export PATH="$JAVA_HOME/bin:$PATH"
-  ok "JDK 21 encontrado em: $JDK21_HOME"
+  ok "JDK 25 encontrado em: $JDK25_HOME"
 else
-  fail "JDK 21 não encontrado."
+  fail "JDK 25 não encontrado."
   ALL_OK=false
 fi
 
@@ -172,11 +172,11 @@ fi
 # ---------------------------------------------------------------------------
 step "Executando verificação final do ambiente..."
 
-if [ -n "$JDK21_HOME" ]; then
-  ok "Java:  $("$JDK21_HOME/bin/java" -version 2>&1 | head -n 1)"
-  ok "Javac: $("$JDK21_HOME/bin/javac" -version 2>&1 | head -n 1)"
+if [ -n "$JDK25_HOME" ]; then
+  ok "Java:  $("$JDK25_HOME/bin/java" -version 2>&1 | head -n 1)"
+  ok "Javac: $("$JDK25_HOME/bin/javac" -version 2>&1 | head -n 1)"
 else
-  fail "Java 21 indisponível."
+  fail "Java 25 indisponível."
   ALL_OK=false
 fi
 

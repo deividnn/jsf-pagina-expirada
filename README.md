@@ -41,8 +41,8 @@ jsf-pagina-expirada/
 │       │   └── ViewExpiredExceptionHandlerTest.java
 │       └── PaginaExpiradaIT.java             # Teste integrado (Tomcat 11 embarcado + HtmlUnit)
 ├── scripts/
-│   ├── setup-env.ps1                         # Script Windows para instalar/verificar JDK 21 e Kiri
-│   └── setup-env.sh                          # Script Linux (.deb/.rpm) para instalar/verificar JDK 21 e Kiri
+│   ├── setup-env.ps1                         # Script Windows para instalar/verificar JDK 25 e Kiri
+│   └── setup-env.sh                          # Script Linux (.deb/.rpm) para instalar/verificar JDK 25 e Kiri
 ├── .dockerignore
 ├── Dockerfile                                # Build multi-stage (Maven + Tomcat 11)
 ├── compose.yaml                              # Orquestração local com Kiri / Docker Compose
@@ -53,8 +53,8 @@ jsf-pagina-expirada/
 
 | Categoria | Tecnologia | Versão |
 | :--- | :--- | :--- |
-| **Linguagem / Runtime** | Java (Eclipse Temurin LTS) | `21` |
-| **Servidor de Aplicação** | Apache Tomcat (`tomcat:11-jre21`) | `11.0.29` |
+| **Linguagem / Runtime** | Java (Eclipse Temurin LTS) | `25` |
+| **Servidor de Aplicação** | Apache Tomcat (`tomcat:11-jre25`) | `11.0.29` |
 | **Jakarta Servlet API** | `jakarta.servlet:jakarta.servlet-api` | `6.1.0` |
 | **Jakarta Faces API** | `jakarta.faces:jakarta.faces-api` | `4.1.1` |
 | **Implementação Faces** | Eclipse Mojarra (`org.glassfish:jakarta.faces`) | `4.1.21` |
@@ -67,13 +67,13 @@ jsf-pagina-expirada/
 
 ## Pré-requisitos
 
-- **Java 21 LTS** (Eclipse Temurin)
+- **Java 25 LTS** (Eclipse Temurin)
 - **Apache Maven 3.9+** (para rodar build/testes localmente fora de container)
 - **Kiri** ([runkiri.com](https://runkiri.com/)) para executar a aplicação em container
 
 ### Setup automático no Windows
 
-Você pode instalar e verificar automaticamente o **JDK 21** e o **Kiri** executando:
+Você pode instalar e verificar automaticamente o **JDK 25** e o **Kiri** executando:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\setup-env.ps1

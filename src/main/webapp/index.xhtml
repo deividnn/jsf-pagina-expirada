@@ -41,10 +41,25 @@
 
         <div class="timer-box">
             Tempo restante da sessão:
+            <!--
+                Atributos utilizados pelo JavaScript:
+                - id="countdown": identificador DOM onde o tempo formatado (MM:SS) é exibido.
+                - class="timer-value": classe CSS base; alterna para "timer-value timer-expired" ao expirar.
+                - data-timeout: atributo HTML customizado preenchido no servidor via EL do Jakarta Faces
+                  com o tempo real de inatividade da sessão em segundos (session.maxInactiveInterval),
+                  usando 60 como fallback caso não esteja definido.
+            -->
             <span id="countdown" class="timer-value" data-timeout="#{session.maxInactiveInterval gt 0 ? session.maxInactiveInterval : 60}">01:00</span>
+            <!-- id="countdownStatus": elemento DOM onde a mensagem de sessão expirada é inserida -->
             <span id="countdownStatus"></span>
         </div>
 
+        <!--
+            Atributos JSF integrados ao JavaScript:
+            - id="demoForm" + id="okButton": o Jakarta Faces gera o ID HTML "demoForm:okButton".
+            - f:ajax onevent="handleAjaxEvent": callback global disparado pelo faces.js nos estágios
+              da requisição AJAX ("begin", "complete" e "success").
+        -->
         <h:form id="demoForm">
             <h:commandButton id="okButton" value="ok">
                 <f:ajax render="@form" execute="@form" onevent="handleAjaxEvent"/>
@@ -53,27 +68,87 @@
 
         <script type="text/javascript">
             //<![CDATA[
+            /**
+             * IIFE (Immediately Invoked Function Expression):
+             * Encapsula variáveis e funções internas para evitar poluir o escopo global (window),
+             * expondo apenas o callback necessário para o Jakarta Faces (window.handleAjaxEvent).
+             */
             (function () {
+                /**
+                 * var countdownEl (HTMLElement):
+                 * Referência ao <span> com id="countdown" onde o cronômetro (MM:SS) é renderizado.
+                 */
                 var countdownEl = document.getElementById('countdown');
+
+                /**
+                 * var statusEl (HTMLElement):
+                 * Referência ao <span> com id="countdownStatus" usado para exibir o aviso
+                 * quando a contagem regressiva chega a 00:00.
+                 */
                 var statusEl = document.getElementById('countdownStatus');
+
+                /**
+                 * var initialSeconds (number):
+                 * Lê o atributo HTML "data-timeout" de countdownEl (ex.: "60") via getAttribute()
+                 * e converte para inteiro base 10 via parseInt(..., 10).
+                 * Caso o valor seja inválido (isNaN) ou menor/igual a zero, aplica 60 segundos como padrão.
+                 */
                 var initialSeconds = parseInt(countdownEl.getAttribute('data-timeout'), 10);
                 if (isNaN(initialSeconds) || initialSeconds <= 0) {
                     initialSeconds = 60;
                 }
 
+                /**
+                 * var remaining (number):
+                 * Controla quantos segundos ainda restam na contagem regressiva atual.
+                 */
                 var remaining = initialSeconds;
+
+                /**
+                 * var timerId (number | null):
+                 * Armazena o identificador retornado por setInterval(), permitindo cancelar
+                 * o agendador com clearInterval() ao expirar ou ao reiniciar o cronômetro.
+                 */
                 var timerId = null;
 
+                /**
+                 * Método getOkButton():
+                 * Busca dinamicamente no DOM o botão submit gerado pelo JSF ("demoForm:okButton").
+                 * A busca é feita sob demanda (e não em cache fixo) porque o <f:ajax render="@form"/>
+                 * substitui o nó do formulário no DOM após uma atualização AJAX.
+                 * @returns {HTMLInputElement | null} Elemento do botão "ok" no DOM.
+                 */
                 function getOkButton() {
                     return document.getElementById('demoForm:okButton');
                 }
 
+                /**
+                 * Método formatTime(totalSeconds):
+                 * Converte um total de segundos em texto no formato "MM:SS" com zero à esquerda.
+                 * - Math.floor(totalSeconds / 60): calcula a parte inteira de minutos (var mins).
+                 * - totalSeconds % 60: calcula os segundos restantes (var secs).
+                 * @param {number} totalSeconds Quantidade total de segundos restantes.
+                 * @returns {string} Tempo formatado (ex.: "01:00", "00:09", "00:00").
+                 */
                 function formatTime(totalSeconds) {
                     var mins = Math.floor(totalSeconds / 60);
                     var secs = totalSeconds % 60;
                     return (mins < 10 ? '0' : '') + mins + ':' + (secs < 10 ? '0' : '') + secs;
                 }
 
+                /**
+                 * Método render():
+                 * Sincroniza o estado visual da interface com o valor atual de "remaining":
+                 * - Atualiza countdownEl.textContent com o tempo formatado.
+                 * - Quando remaining <= 0 (sessão expirada):
+                 *     1. Define countdownEl.className = 'timer-value timer-expired' (destaque em vermelho).
+                 *     2. Define statusEl.textContent com a mensagem orientando o clique em "ok".
+                 *     3. Define okButton.disabled = false, habilitando o botão para disparar a ViewExpiredException.
+                 *     4. Interrompe o setInterval com clearInterval(timerId) e limpa timerId = null.
+                 * - Enquanto remaining > 0 (sessão ativa):
+                 *     1. Mantém countdownEl.className = 'timer-value' e statusEl.textContent vazio.
+                 *     2. Mantém okButton.disabled = true para impedir clique antes do término do cronômetro.
+                 */
                 function render() {
                     var okButton = getOkButton();
                     countdownEl.textContent = formatTime(remaining);
@@ -96,6 +171,13 @@
                     }
                 }
 
+                /**
+                 * Método startCountdown():
+                 * Inicializa (ou reinicia) o cronômetro regressivo:
+                 * - Se já houver um timer ativo (timerId !== null), cancela-o com clearInterval().
+                 * - Restaura remaining = initialSeconds e chama render() imediatamente.
+                 * - Agenda um setInterval() de 1000 ms (1 segundo) que decrementa remaining e re-renderiza.
+                 */
                 function startCountdown() {
                     if (timerId !== null) {
                         clearInterval(timerId);
@@ -110,12 +192,22 @@
                     }, 1000);
                 }
 
+                /**
+                 * Método global window.handleAjaxEvent(data):
+                 * Callback referenciado em <f:ajax onevent="handleAjaxEvent"/>.
+                 * O Jakarta Faces invoca esta função passando o objeto "data", cujo atributo
+                 * "data.status" indica o estágio do ciclo AJAX ("begin", "complete", "success").
+                 * Quando data.status === 'success' (requisição concluída sem redirecionamento de erro),
+                 * a sessão no servidor foi renovada, então startCountdown() reinicia a contagem.
+                 * @param {{ status: string }} data Evento de ciclo de vida AJAX enviado pelo faces.js.
+                 */
                 window.handleAjaxEvent = function (data) {
                     if (data && data.status === 'success') {
                         startCountdown();
                     }
                 };
 
+                // Inicia o cronômetro assim que o script é executado no carregamento da página.
                 startCountdown();
             })();
             //]]>
