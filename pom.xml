@@ -18,7 +18,6 @@
 
         <!-- Runtime / Jakarta EE 11 -->
         <jakarta.servlet.version>6.1.0</jakarta.servlet.version>
-        <jakarta.faces.api.version>4.1.1</jakarta.faces.api.version>
         <mojarra.version>4.1.21</mojarra.version>
         <weld.version>6.0.4.Final</weld.version>
 
@@ -56,19 +55,11 @@
             <scope>provided</scope>
         </dependency>
 
-        <!-- Jakarta Faces 4.1 API -->
-        <dependency>
-            <groupId>jakarta.faces</groupId>
-            <artifactId>jakarta.faces-api</artifactId>
-            <version>${jakarta.faces.api.version}</version>
-        </dependency>
-
-        <!-- Implementação Jakarta Faces (Eclipse Mojarra) -->
+        <!-- Jakarta Faces 4.1 (API + Implementação Eclipse Mojarra em artefato único, evitando duplicidade no WEB-INF/lib) -->
         <dependency>
             <groupId>org.glassfish</groupId>
             <artifactId>jakarta.faces</artifactId>
             <version>${mojarra.version}</version>
-            <scope>runtime</scope>
         </dependency>
 
         <!-- CDI 4.1 para execução em Tomcat 11 -->

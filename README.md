@@ -56,8 +56,7 @@ jsf-pagina-expirada/
 | **Linguagem / Runtime** | Java (Eclipse Temurin LTS) | `25` |
 | **Servidor de Aplicação** | Apache Tomcat (`tomcat:11-jre25`) | `11.0.29` |
 | **Jakarta Servlet API** | `jakarta.servlet:jakarta.servlet-api` | `6.1.0` |
-| **Jakarta Faces API** | `jakarta.faces:jakarta.faces-api` | `4.1.1` |
-| **Implementação Faces** | Eclipse Mojarra (`org.glassfish:jakarta.faces`) | `4.1.21` |
+| **Jakarta Faces (API + Mojarra)** | Eclipse Mojarra (`org.glassfish:jakarta.faces`) | `4.1.21` |
 | **CDI (Tomcat 11)** | JBoss Weld (`org.jboss.weld.servlet:weld-servlet-shaded`) | `6.0.4.Final` |
 | **Build Tool** | Apache Maven | `3.9+` |
 | **Plugins Maven** | `compiler` / `war` / `surefire` / `failsafe` | `3.16.0` / `3.5.1` / `3.6.1` / `3.6.1` |
