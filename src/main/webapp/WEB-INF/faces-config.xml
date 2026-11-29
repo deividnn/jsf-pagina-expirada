@@ -1,10 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Arquivo de configuração do Jakarta Faces 4.1 (Jakarta EE 11).
+    Registra extensões do ciclo de vida do framework, como factories customizadas.
+-->
 <faces-config version="4.1"
               xmlns="https://jakarta.ee/xml/ns/jakartaee"
               xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
               xsi:schemaLocation="https://jakarta.ee/xml/ns/jakartaee https://jakarta.ee/xml/ns/jakartaee/web-facesconfig_4_1.xsd">
 
+    <!-- Seção de fábricas customizadas do Jakarta Faces -->
     <factory>
+        <!-- Registra a factory que encapsula o ExceptionHandler padrão com o ViewExpiredExceptionHandler -->
         <exception-handler-factory>
             com.deividnn.paginaexpirada.exception.ViewExpiredExceptionHandlerFactory
         </exception-handler-factory>

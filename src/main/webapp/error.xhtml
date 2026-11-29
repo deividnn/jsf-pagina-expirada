@@ -1,12 +1,28 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE html>
+<!--
+    Página exibida quando o ViewExpiredExceptionHandler intercepta uma ViewExpiredException
+    e redireciona o usuário via outcome "error?faces-redirect=true".
+    Namespaces:
+    - xmlns: padrão XHTML.
+    - xmlns:h="jakarta.faces.html": biblioteca de componentes HTML do Jakarta Faces 4.1.
+-->
 <html xmlns="http://www.w3.org/1999/xhtml"
       xmlns:h="jakarta.faces.html">
+    <!-- Cabeçalho gerenciado pelo Jakarta Faces -->
     <h:head>
         <title>Página Expirada</title>
     </h:head>
+    <!-- Corpo da página de erro -->
     <h:body>
+        <!-- Mensagem principal com classe CSS "errorMessage" -->
         <h2 class="errorMessage">
+            <!--
+                Componente h:link:
+                - id="indexLink": identificador DOM usado para estilização e testes integrados.
+                - outcome="index": resolve automaticamente a URL incluindo o context path (/pagina-expirada/index.jsf).
+                - value="index": texto visível do hiperlink.
+            -->
             Página expirada. Voltar para a <h:link id="indexLink" outcome="index" value="index"/>.
         </h2>
     </h:body>

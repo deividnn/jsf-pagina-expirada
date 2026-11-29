@@ -6,9 +6,13 @@
 #   ./scripts/setup-env.sh
 #   ./scripts/setup-env.sh --skip-install
 
+# -e: aborta em erro; -u: erro em variáveis não definidas; -o pipefail: propaga falhas em pipes
 set -euo pipefail
 
+# Flag de controle: quando true, pula instalações e executa somente a validação do ambiente
 SKIP_INSTALL=false
+
+# Faz o parse dos argumentos de linha de comando (--skip-install ou -h/--help)
 for arg in "$@"; do
   case "$arg" in
     --skip-install) SKIP_INSTALL=true ;;
@@ -23,11 +27,13 @@ for arg in "$@"; do
   esac
 done
 
+# Funções auxiliares de log formatado no terminal
 step() { printf "\n==> %s\n" "$1"; }
 ok()   { printf "  [OK] %s\n" "$1"; }
 warn() { printf "  [AVISO] %s\n" "$1"; }
 fail() { printf "  [ERRO] %s\n" "$1"; }
 
+# Função detect_arch: normaliza a arquitetura retornada por uname -m para x86_64 ou arm64
 detect_arch() {
   case "$(uname -m)" in
     x86_64|amd64)  echo "x86_64" ;;
@@ -39,6 +45,7 @@ detect_arch() {
   esac
 }
 
+# Função detect_pkg_manager: identifica o gerenciador de pacotes disponível na distribuição Linux
 detect_pkg_manager() {
   if command -v apt-get >/dev/null 2>&1; then
     echo "deb"
@@ -53,6 +60,7 @@ detect_pkg_manager() {
   fi
 }
 
+# Função find_jdk25: verifica se o java ativo já é versão 25 ou procura em /usr/lib/jvm/*25*
 find_jdk25() {
   if command -v java >/dev/null 2>&1 && java -version 2>&1 | grep -qE 'version "25\.'; then
     dirname "$(dirname "$(readlink -f "$(command -v java)")")"
@@ -69,6 +77,7 @@ find_jdk25() {
   return 1
 }
 
+# Variáveis globais de ambiente detectado e resultado final da verificação
 ARCH="$(detect_arch)"
 PKG_MGR="$(detect_pkg_manager)"
 ALL_OK=true
@@ -79,6 +88,7 @@ ALL_OK=true
 step "Verificando JDK 25..."
 JDK25_HOME="$(find_jdk25 || true)"
 
+# Instala o OpenJDK 25 conforme o gerenciador de pacotes caso ainda não exista e --skip-install não esteja ativo
 if [ -z "$JDK25_HOME" ] && [ "$SKIP_INSTALL" = false ]; then
   echo "  Instalando OpenJDK 25 via gerenciador de pacotes ($PKG_MGR)..."
   case "$PKG_MGR" in
@@ -102,6 +112,7 @@ if [ -z "$JDK25_HOME" ] && [ "$SKIP_INSTALL" = false ]; then
   JDK25_HOME="$(find_jdk25 || true)"
 fi
 
+# Exporta JAVA_HOME e PATH na sessão atual caso o JDK 25 tenha sido encontrado
 if [ -n "$JDK25_HOME" ]; then
   export JAVA_HOME="$JDK25_HOME"
   export PATH="$JAVA_HOME/bin:$PATH"
@@ -116,6 +127,7 @@ fi
 # ---------------------------------------------------------------------------
 step "Verificando Kiri (https://runkiri.com/)..."
 
+# Se o comando kiri não existir, resolve a chave do manifesto (.deb ou .rpm), baixa e instala o pacote
 if ! command -v kiri >/dev/null 2>&1 && [ "$SKIP_INSTALL" = false ]; then
   case "$PKG_MGR" in
     deb)              MANIFEST_KEY="linux-deb-${ARCH}" ;;
@@ -129,6 +141,7 @@ if ! command -v kiri >/dev/null 2>&1 && [ "$SKIP_INSTALL" = false ]; then
     echo "  Alvo detectado: $MANIFEST_KEY"
     echo "  Consultando manifesto oficial em https://runkiri.com/downloads.js ..."
 
+    # Extrai o campo "url" correspondente à chave MANIFEST_KEY do manifesto oficial usando awk
     MANIFEST_RAW="$(curl -fsSL https://runkiri.com/downloads.js)"
     PKG_URL="$(printf "%s" "$MANIFEST_RAW" | awk -v key="\"$MANIFEST_KEY\"" '
       $0 ~ key { found=1 }
@@ -140,6 +153,7 @@ if ! command -v kiri >/dev/null 2>&1 && [ "$SKIP_INSTALL" = false ]; then
       }
     ')"
 
+    # Baixa o pacote para /tmp e instala com o gerenciador apropriado
     if [ -n "$PKG_URL" ]; then
       PKG_FILE="/tmp/$(basename "$PKG_URL")"
       echo "  Baixando $PKG_URL ..."
@@ -172,6 +186,7 @@ fi
 # ---------------------------------------------------------------------------
 step "Executando verificação final do ambiente..."
 
+# Valida executáveis java e javac do JDK 25
 if [ -n "$JDK25_HOME" ]; then
   ok "Java:  $("$JDK25_HOME/bin/java" -version 2>&1 | head -n 1)"
   ok "Javac: $("$JDK25_HOME/bin/javac" -version 2>&1 | head -n 1)"
@@ -180,12 +195,14 @@ else
   ALL_OK=false
 fi
 
+# Valida Maven (opcional caso o build seja feito somente via container)
 if command -v mvn >/dev/null 2>&1; then
   ok "Maven: $(mvn -version 2>&1 | head -n 1)"
 else
   warn "Maven não encontrado no PATH (o build em container via Kiri não depende de Maven local)."
 fi
 
+# Valida binário kiri no PATH
 if command -v kiri >/dev/null 2>&1; then
   ok "Kiri CLI: $(kiri --version 2>&1 | head -n 1 || echo "$(command -v kiri)")"
 else
@@ -193,6 +210,7 @@ else
   ALL_OK=false
 fi
 
+# Valida Docker CLI, contexto 'kiri' e resposta do daemon Kiri
 if command -v docker >/dev/null 2>&1; then
   ok "Docker CLI: $(docker --version 2>&1)"
   if docker context ls --format '{{.Name}}' 2>/dev/null | grep -qx "kiri"; then
@@ -213,6 +231,7 @@ else
   ALL_OK=false
 fi
 
+# Imprime resumo final e retorna exit code 0 (pronto) ou 1 (pendências)
 echo ""
 if [ "$ALL_OK" = true ]; then
   echo "Ambiente pronto! Você já pode executar:"

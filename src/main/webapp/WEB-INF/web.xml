@@ -1,25 +1,40 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Descritor de implantação da aplicação web (Jakarta Servlet 6.1 / Jakarta EE 11).
+    Configura o Jakarta Faces (FacesServlet), o timeout de sessão e a página inicial.
+-->
 <web-app version="6.1"
          xmlns="https://jakarta.ee/xml/ns/jakartaee"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="https://jakarta.ee/xml/ns/jakartaee https://jakarta.ee/xml/ns/jakartaee/web-app_6_1.xsd">
+
+    <!-- Estágio de execução do Jakarta Faces: Production oculta detalhes internos de erro e melhora performance -->
     <context-param>
         <param-name>jakarta.faces.PROJECT_STAGE</param-name>
         <param-value>Production</param-value>
     </context-param>
+
+    <!-- Declaração do Servlet controlador frontal do Jakarta Faces (carregado na inicialização do servidor) -->
     <servlet>
         <servlet-name>Faces Servlet</servlet-name>
         <servlet-class>jakarta.faces.webapp.FacesServlet</servlet-class>
         <load-on-startup>1</load-on-startup>
     </servlet>
+
+    <!-- Mapeia todas as requisições com extensão *.jsf para o FacesServlet -->
     <servlet-mapping>
         <servlet-name>Faces Servlet</servlet-name>
         <url-pattern>*.jsf</url-pattern>
     </servlet-mapping>
+
+    <!-- Define o tempo máximo de inatividade da sessão HTTP em 1 minuto para demonstrar a expiração -->
     <session-config>
         <session-timeout>1</session-timeout>
     </session-config>
+
+    <!-- Página carregada automaticamente ao acessar a raiz do contexto (/pagina-expirada/) -->
     <welcome-file-list>
         <welcome-file>index.jsf</welcome-file>
     </welcome-file-list>
+
 </web-app>

@@ -5,9 +5,13 @@
 .DESCRIPTION
     1. Verifica se o JDK 25 está instalado; caso contrário, instala via winget (EclipseAdoptium.Temurin.25.JDK)
        e configura JAVA_HOME para o usuário.
-    2. Verifica se o Kiri está instalado em %LOCALAPPDATA%\Kiri; caso contrário, busca e baixa o instalador .msi
-       mais recente em https://runkiri.com/download/ compatível com a arquitetura (x86_64 ou arm64) e executa a instalação.
+    2. Verifica se o Kiri está instalado em %LOCALAPPDATA%\Kiri; caso contrário, consulta o manifesto oficial
+       em https://runkiri.com/downloads.js, baixa o instalador .msi compatível com a arquitetura (x86_64 ou arm64)
+       e executa a instalação.
     3. Executa uma verificação final de JDK 25, Maven, Kiri e contexto Docker 'kiri'.
+
+.PARAMETER SkipInstall
+    Quando informado (-SkipInstall), pula qualquer etapa de download/instalação e executa apenas a validação.
 
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File .\scripts\setup-env.ps1
@@ -15,12 +19,15 @@
 
 [CmdletBinding()]
 param(
+    # Switch opcional para rodar somente a checagem de ambiente sem instalar pacotes
     [switch]$SkipInstall
 )
 
+# Ativa modo estrito (erro ao acessar variáveis não declaradas) e interrompe em erros não tratados
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
+# Funções auxiliares de saída formatada no console (etapa, sucesso, aviso e erro)
 function Write-Step([string]$Message) {
     Write-Host "`n==> $Message" -ForegroundColor Cyan
 }
@@ -37,6 +44,12 @@ function Write-Fail([string]$Message) {
     Write-Host "  [ERRO] $Message" -ForegroundColor Red
 }
 
+<#
+    Função Invoke-NativeOutput:
+    Executa um binário nativo (ex.: java.exe, docker.exe) redirecionando stderr para stdout (2>&1)
+    com ErrorActionPreference temporariamente em "Continue", evitando que o PowerShell 5.1
+    lance NativeCommandError em ferramentas que escrevem versões no stderr (como java -version).
+#>
 function Invoke-NativeOutput([string]$FilePath, [string[]]$Arguments) {
     $prev = $ErrorActionPreference
     $ErrorActionPreference = "Continue"
@@ -47,6 +60,11 @@ function Invoke-NativeOutput([string]$FilePath, [string[]]$Arguments) {
     }
 }
 
+<#
+    Função Find-Jdk25Home:
+    Procura instalações existentes do JDK 25 nos diretórios padrão (Adoptium, Java, Microsoft, .jdks)
+    ou valida se o JAVA_HOME atual já aponta para uma versão 25 com javac.exe disponível.
+#>
 function Find-Jdk25Home {
     $candidates = @(
         "C:\Program Files\Eclipse Adoptium\jdk-25*",
@@ -74,6 +92,10 @@ function Find-Jdk25Home {
     return $null
 }
 
+<#
+    Função Find-KiriDir:
+    Localiza o diretório de instalação do Kiri nos caminhos padrão por usuário ou sistema.
+#>
 function Find-KiriDir {
     $candidates = @(
         (Join-Path $env:LOCALAPPDATA "Kiri"),
@@ -88,6 +110,10 @@ function Find-KiriDir {
     return $null
 }
 
+<#
+    Função Refresh-SessionPath:
+    Recarrega o PATH do registro (User + Machine) na sessão atual após instalações via winget/msiexec.
+#>
 function Refresh-SessionPath {
     $machinePath = [Environment]::GetEnvironmentVariable("Path", "Machine")
     $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
@@ -100,6 +126,7 @@ function Refresh-SessionPath {
 Write-Step "Verificando Eclipse Temurin JDK 25..."
 $jdk25Home = Find-Jdk25Home
 
+# Caso o JDK 25 não exista e -SkipInstall não tenha sido passado, instala silenciosamente via winget
 if (-not $jdk25Home -and -not $SkipInstall) {
     if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
         Write-Fail "winget não encontrado. Instale o Eclipse Temurin JDK 25 manualmente em https://adoptium.net/."
@@ -111,6 +138,7 @@ if (-not $jdk25Home -and -not $SkipInstall) {
     }
 }
 
+# Exporta JAVA_HOME e adiciona bin ao PATH da sessão e do escopo User do Windows
 if ($jdk25Home) {
     Write-Ok "JDK 25 encontrado em: $jdk25Home"
     $env:JAVA_HOME = $jdk25Home
@@ -119,7 +147,6 @@ if ($jdk25Home) {
         $env:Path = "$jdkBin;$env:Path"
     }
 
-    # Persiste JAVA_HOME no escopo do usuário se ainda não apontar para o JDK 25
     $currentUserJavaHome = [Environment]::GetEnvironmentVariable("JAVA_HOME", "User")
     if ($currentUserJavaHome -ne $jdk25Home) {
         [Environment]::SetEnvironmentVariable("JAVA_HOME", $jdk25Home, "User")
@@ -135,7 +162,9 @@ if ($jdk25Home) {
 Write-Step "Verificando Kiri (https://runkiri.com/)..."
 $kiriDir = Find-KiriDir
 
+# Caso o Kiri não esteja instalado, detecta arquitetura, lê o manifesto oficial e instala o .msi
 if (-not $kiriDir -and -not $SkipInstall) {
+    # Seleciona chave do manifesto conforme arquitetura do SO (windows-arm64 ou windows-x86_64)
     $archKey = if ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq [System.Runtime.InteropServices.Architecture]::Arm64) {
         "windows-arm64"
     } else {
@@ -144,6 +173,7 @@ if (-not $kiriDir -and -not $SkipInstall) {
     Write-Host "  Alvo detectado: $archKey"
     Write-Host "  Consultando manifesto oficial em https://runkiri.com/downloads.js ..."
 
+    # Extrai o objeto JSON de window.KIRI_DOWNLOADS para descobrir a URL da versão mais recente
     $msiUrl = $null
     try {
         $resp = Invoke-WebRequest -Uri "https://runkiri.com/downloads.js" -UseBasicParsing -TimeoutSec 20
@@ -159,6 +189,7 @@ if (-not $kiriDir -and -not $SkipInstall) {
         Write-Warn "Não foi possível consultar https://runkiri.com/downloads.js : $($_.Exception.Message)"
     }
 
+    # Baixa o .msi para %TEMP% e executa instalação passiva sem reinicialização (/passive /norestart)
     if ($msiUrl) {
         $msiPath = Join-Path $env:TEMP (Split-Path $msiUrl -Leaf)
         Write-Host "  Baixando $msiUrl ..."
@@ -189,9 +220,10 @@ if ($kiriDir) {
 # ---------------------------------------------------------------------------
 Write-Step "Executando verificação final do ambiente..."
 
+# Flag agregadora que indica se todos os pré-requisitos obrigatórios passaram
 $allOk = $true
 
-# Verifica Java 25
+# Verifica binários java.exe e javac.exe do JDK 25
 if ($jdk25Home) {
     $javaVer = ((Invoke-NativeOutput (Join-Path $jdk25Home "bin\java.exe") @("-version")) -split "`r?`n")[0]
     $javacVer = ((Invoke-NativeOutput (Join-Path $jdk25Home "bin\javac.exe") @("-version")) -split "`r?`n")[0]
@@ -202,7 +234,7 @@ if ($jdk25Home) {
     $allOk = $false
 }
 
-# Verifica Maven
+# Verifica Maven no PATH ou em Downloads (opcional quando o build roda dentro do container)
 $mvnCmd = Get-Command mvn -ErrorAction SilentlyContinue
 if (-not $mvnCmd) {
     $fallbackMvn = Get-ChildItem "$env:USERPROFILE\Downloads\apache-maven-*\bin\mvn.cmd" -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -218,7 +250,7 @@ if ($mvnCmd) {
     Write-Warn "Maven não encontrado no PATH (o build em container via Kiri não depende de Maven local)."
 }
 
-# Verifica Kiri + Docker CLI + contexto 'kiri'
+# Localiza docker.exe (no PATH ou empacotado pelo Kiri) e valida contexto 'kiri' + daemon ativo
 $dockerCmd = Get-Command docker -ErrorAction SilentlyContinue
 if (-not $dockerCmd -and $kiriDir) {
     $kiriDocker = Get-ChildItem -Path $kiriDir -Recurse -Filter "docker.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -255,6 +287,7 @@ if ($kiriDir -and $dockerCmd) {
     $allOk = $false
 }
 
+# Exibe resumo final e retorna código de saída 0 (sucesso) ou 1 (pendências)
 Write-Host ""
 if ($allOk) {
     Write-Host "Ambiente pronto! Você já pode executar:" -ForegroundColor Green

@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Configuração específica do Apache Tomcat 11 para a aplicação:
+    - path="/pagina-expirada": define o context path da aplicação.
+    - Resource BeanManager: expõe o BeanManager do Weld no JNDI do Tomcat (que é somente leitura por padrão),
+      permitindo que o Jakarta Faces 4.1 localize e utilize o container CDI corretamente.
+-->
 <Context path="/pagina-expirada">
     <Resource name="BeanManager"
               auth="Container"

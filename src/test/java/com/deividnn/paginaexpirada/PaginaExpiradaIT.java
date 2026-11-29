@@ -17,13 +17,28 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+/**
+ * Teste integrado ponta a ponta (executado pelo Maven Failsafe) que sobe a aplicação WAR
+ * em um Apache Tomcat 11 embarcado e simula um navegador real com JavaScript/AJAX via HtmlUnit.
+ */
 class PaginaExpiradaIT {
 
+    /** Context path configurado para a aplicação no servidor. */
     private static final String CONTEXT_PATH = "/pagina-expirada";
 
+    /** Instância do servidor Apache Tomcat 11 embarcado compartilhada pelos testes da classe. */
     private static Tomcat tomcat;
+
+    /** URL base montada dinamicamente com a porta efêmera alocada pelo sistema operacional. */
     private static String baseUrl;
 
+    /**
+     * Inicializa o Tomcat 11 embarcado antes de todos os testes da classe:
+     * - Cria diretório temporário de trabalho do Tomcat.
+     * - Aponta para o diretório WAR explodido gerado na fase {@code package} ({@code target/pagina-expirada}).
+     * - Usa porta {@code 0} para alocação dinâmica de porta livre e habilita JNDI ({@code enableNaming()}) para o Weld CDI.
+     * - Carrega {@code META-INF/context.xml} para registrar o {@code BeanManager}.
+     */
     @BeforeAll
     static void startServer() throws Exception {
         Path baseDir = Files.createTempDirectory("tomcat-pagina-expirada-it");
@@ -46,6 +61,9 @@ class PaginaExpiradaIT {
         baseUrl = "http://localhost:" + port + CONTEXT_PATH;
     }
 
+    /**
+     * Encerra e destrói o servidor Tomcat embarcado após a execução de todos os testes.
+     */
     @AfterAll
     static void stopServer() throws Exception {
         if (tomcat != null) {
@@ -54,9 +72,19 @@ class PaginaExpiradaIT {
         }
     }
 
+    /**
+     * Valida o fluxo completo da aplicação:
+     * 1. Carrega {@code index.jsf} (HTTP 200), verifica o cronômetro ({@code data-timeout="60"})
+     *    e confirma que o botão {@code ok} inicia desabilitado.
+     * 2. Habilita o botão com sessão ativa e dispara AJAX, validando permanência em {@code index.jsf}.
+     * 3. Limpa os cookies ({@code JSESSIONID}) simulando expiração de sessão, dispara AJAX novamente
+     *    e valida o redirecionamento automático para {@code error.jsf}.
+     * 4. Clica no link de retorno {@code indexLink} e valida a volta para {@code /pagina-expirada/index.jsf}.
+     */
     @Test
     void shouldStayOnIndexWhenSessionIsActiveAndRedirectToErrorWhenSessionExpires() throws Exception {
         try (WebClient webClient = new WebClient()) {
+            // Habilita execução de JavaScript (cronômetro + faces.js AJAX) e falha o teste em caso de erro de script
             webClient.getOptions().setJavaScriptEnabled(true);
             webClient.getOptions().setCssEnabled(false);
             webClient.getOptions().setThrowExceptionOnScriptError(true);
@@ -89,6 +117,7 @@ class PaginaExpiradaIT {
             okButtonAfterRefresh.click();
             webClient.waitForBackgroundJavaScript(1_500);
 
+            // Obtém a página ativa após o redirecionamento AJAX instruído pelo ViewExpiredExceptionHandler
             HtmlPage errorPage = (HtmlPage) webClient.getCurrentWindow().getEnclosedPage();
             assertTrue(
                     errorPage.getUrl().getPath().endsWith("/error.jsf"),

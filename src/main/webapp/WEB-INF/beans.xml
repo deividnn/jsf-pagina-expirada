@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Descritor CDI 4.1 (Jakarta Contexts and Dependency Injection).
+    Obrigatório para inicializar o provedor Weld CDI no Apache Tomcat 11 com Jakarta Faces 4.1.
+    - bean-discovery-mode="annotated": descobre apenas classes anotadas com escopos CDI.
+-->
 <beans version="4.1"
        bean-discovery-mode="annotated"
        xmlns="https://jakarta.ee/xml/ns/jakartaee"

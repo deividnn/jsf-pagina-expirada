@@ -24,21 +24,35 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+/**
+ * Testes unitários para {@link ViewExpiredExceptionHandler}.
+ * Cobre redirecionamento de {@link ViewExpiredException} direta ou encapsulada,
+ * preservação de outras exceções e delegação com fila vazia.
+ */
 @ExtendWith(MockitoExtension.class)
 class ViewExpiredExceptionHandlerTest {
 
+    /** Mock do handler padrão encapsulado pelo ViewExpiredExceptionHandler. */
     @Mock
     private ExceptionHandler wrappedHandler;
 
+    /** Mock do contexto Faces ativo durante a requisição. */
     @Mock
     private FacesContext facesContext;
 
+    /** Mock da instância Application do Jakarta Faces. */
     @Mock
     private Application application;
 
+    /** Mock do NavigationHandler responsável pelo redirecionamento de páginas. */
     @Mock
     private NavigationHandler navigationHandler;
 
+    /**
+     * Garante que, ao ocorrer uma {@link ViewExpiredException} direta na fila,
+     * o handler redireciona para {@code error?faces-redirect=true}, chama {@code renderResponse()},
+     * remove o evento da fila e delega ao handler pai.
+     */
     @Test
     void shouldRedirectToErrorPageWhenViewExpiredExceptionOccurs() {
         List<ExceptionQueuedEvent> events = new ArrayList<>();
@@ -50,6 +64,7 @@ class ViewExpiredExceptionHandlerTest {
 
         ViewExpiredExceptionHandler handler = new ViewExpiredExceptionHandler(wrappedHandler);
 
+        // Mocka o método estático FacesContext.getCurrentInstance() dentro do bloco try-with-resources
         try (MockedStatic<FacesContext> mockedFacesContext = mockStatic(FacesContext.class)) {
             mockedFacesContext.when(FacesContext::getCurrentInstance).thenReturn(facesContext);
 
@@ -62,6 +77,10 @@ class ViewExpiredExceptionHandlerTest {
         verify(wrappedHandler).handle();
     }
 
+    /**
+     * Garante que uma {@link ViewExpiredException} encapsulada dentro de uma {@link FacesException}
+     * também é identificada pela inspeção da cadeia de causas e tratada com redirecionamento.
+     */
     @Test
     void shouldRedirectWhenViewExpiredExceptionIsWrappedInFacesException() {
         List<ExceptionQueuedEvent> events = new ArrayList<>();
@@ -85,6 +104,10 @@ class ViewExpiredExceptionHandlerTest {
         verify(wrappedHandler).handle();
     }
 
+    /**
+     * Garante que exceções não relacionadas à expiração de view (ex.: {@link IllegalStateException})
+     * não acionam redirecionamento e permanecem na fila para o handler padrão tratar.
+     */
     @Test
     void shouldDelegateNonViewExpiredExceptionWithoutRedirecting() {
         List<ExceptionQueuedEvent> events = new ArrayList<>();
@@ -106,6 +129,10 @@ class ViewExpiredExceptionHandlerTest {
         verify(wrappedHandler).handle();
     }
 
+    /**
+     * Garante que, quando não há exceções pendentes na fila, o handler apenas delega
+     * normalmente para {@code wrappedHandler.handle()}.
+     */
     @Test
     void shouldDelegateWhenNoUnhandledExceptionsExist() {
         when(wrappedHandler.getUnhandledExceptionQueuedEvents()).thenReturn(new ArrayList<>());
@@ -116,6 +143,13 @@ class ViewExpiredExceptionHandlerTest {
         verify(wrappedHandler).handle();
     }
 
+    /**
+     * Método auxiliar que cria um {@link ExceptionQueuedEvent} mockado contendo
+     * um {@link ExceptionQueuedEventContext} com a exceção informada.
+     *
+     * @param throwable exceção a ser retornada pelo contexto do evento.
+     * @return evento mockado pronto para inserção na fila de exceções.
+     */
     private ExceptionQueuedEvent createQueuedEvent(Throwable throwable) {
         ExceptionQueuedEventContext eventContext = mock(ExceptionQueuedEventContext.class);
         when(eventContext.getException()).thenReturn(throwable);

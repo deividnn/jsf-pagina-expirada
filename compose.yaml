@@ -1,15 +1,20 @@
+# Orquestração local da aplicação para execução com Kiri (https://runkiri.com/) / Docker Compose
 services:
+  # Serviço principal da aplicação web Jakarta Faces em Tomcat 11
   app:
+    # Constrói a imagem localmente usando o Dockerfile multi-stage da raiz do projeto
     build:
       context: .
       dockerfile: Dockerfile
+    # Nome fixo do container para facilitar inspeção (logs, status e gerenciamento no Kiri)
     container_name: jsf-pagina-expirada
-    # Usa a bridge padrão para evitar bind de DNS em rede customizada no Kiri sobre WSL 2
+    # Usa a rede bridge padrão para evitar erro de bind de DNS em rede customizada no Kiri sobre WSL 2
     network_mode: bridge
-    # Bind explícito em IPv4 evita hang no proxy IPv6 [::1] do Kiri no Windows/WSL 2,
-    # fazendo http://localhost:8080/pagina-expirada/ responder imediatamente
+    # Mapeamento explícito em IPv4 (127.0.0.1) evita travamento no proxy IPv6 [::1] do Kiri no Windows,
+    # garantindo resposta imediata em http://localhost:8080/pagina-expirada/
     ports:
       - "127.0.0.1:8080:8080"
+    # Verificação periódica de saúde HTTP garantindo que o Tomcat e o FacesServlet estão respondendo
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost:8080/pagina-expirada/index.jsf > /dev/null || exit 1"]
       interval: 10s
