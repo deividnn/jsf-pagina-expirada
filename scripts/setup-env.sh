@@ -199,22 +199,32 @@ if ! command -v kiri >/dev/null 2>&1 && [ "$SKIP_INSTALL" = false ]; then
       echo "  Baixando $PKG_URL ..."
       curl -fsSL -o "$PKG_FILE" "$PKG_URL"
 
+      # Baixa o pacote para /tmp e instala com o gerenciador apropriado
+      # Se falhar (ex.: distro antiga sem libc6 >= 2.39 ou libwebkit2gtk-4.1-0), exibe aviso claro sem abortar a verificação final
       echo "  Instalando pacote Kiri ($PKG_FILE)..."
+      INSTALL_OK=true
       case "$PKG_MGR" in
         deb)
-          sudo apt-get install -y "$PKG_FILE"
+          sudo apt-get install -y "$PKG_FILE" || INSTALL_OK=false
           ;;
         dnf)
-          sudo dnf install -y "$PKG_FILE"
+          sudo dnf install -y "$PKG_FILE" || INSTALL_OK=false
           ;;
         yum)
-          sudo yum localinstall -y "$PKG_FILE"
+          sudo yum localinstall -y "$PKG_FILE" || INSTALL_OK=false
           ;;
         zypper)
-          sudo zypper --non-interactive install --allow-unsigned-rpm "$PKG_FILE"
+          sudo zypper --non-interactive install --allow-unsigned-rpm "$PKG_FILE" || INSTALL_OK=false
           ;;
       esac
-      ok "Pacote do Kiri instalado com sucesso."
+
+      if [ "$INSTALL_OK" = true ]; then
+        ok "Pacote do Kiri instalado com sucesso."
+      else
+        warn "Não foi possível instalar o pacote do Kiri nesta distribuição."
+        warn "O pacote oficial do Kiri requer glibc >= 2.39 e libwebkit2gtk-4.1-0 (Ubuntu 24.04+ / Linux Mint 22+ / Fedora 40+)."
+        warn "Em distros mais antigas (ex.: Ubuntu 20.04 / Linux Mint 20.x), use uma VM com Ubuntu 24.04+/Mint 22+ ou Docker Engine padrão."
+      fi
     else
       fail "Não foi possível obter a URL do pacote '$MANIFEST_KEY' em https://runkiri.com/downloads.js."
     fi
